@@ -1,5 +1,11 @@
 # Duplex
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/duplex-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/duplex-light.png">
+  <img alt="The Duplex window listing two Claude instances and a Slack instance, grouped by app, each row with its own icon, size and Launch button." src="docs/images/duplex-light.png" width="840">
+</picture>
+
 Duplex is a small macOS utility for running multiple, independent instances of
 an Electron-based app side by side, such as two Claude Desktop windows
 logged into two different accounts at the same time. macOS normally refuses to
@@ -130,3 +136,8 @@ your own personal use. Redistribution of the source or of compiled builds is
 not permitted; see [LICENSE](LICENSE) for the exact terms. Notarized,
 supported builds with a license key are sold by
 [Aetrix Foundry](https://aetrixfoundry.com).
+
+The first instance is free forever. A $9 one-time license unlocks unlimited
+instances on up to 2 Macs, with no subscription.
+
+<img alt="Duplex's unlock sheet over the instance list: 'Your first instance is free forever. A $9 license unlocks unlimited instances on up to 2 Macs', with a license key field and a Buy for $9 link." src="docs/images/duplex-license.png" width="840">
