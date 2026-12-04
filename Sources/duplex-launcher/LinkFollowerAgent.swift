@@ -73,6 +73,12 @@ private final class Follower {
     private var lastActive: [String: (app: LinkApp, pid: pid_t)] = [:]
     /// Schemes this follower has moved, handed back to the original when it stops.
     private var managedSchemes: Set<String> = []
+    /// Per instance slug, when the relaunch notice was last shown.
+    private var noticeShown: [String: Date] = [:]
+    /// Slugs whose notice is on screen now.
+    private var noticeOpen: Set<String> = []
+    /// Relaunches under way: the instance is quitting, so "no instance runs" is not a reason to stop.
+    private var pendingRelaunches = 0
 
     func observe() {
         let center = workspace.notificationCenter
@@ -80,6 +86,7 @@ private final class Follower {
             [weak self] note in
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
             self?.follow(app)
+            self?.suggestRelaunchIfBehind(app)
         }
         // Claude claims its schemes during startup, after it launches, possibly in the
         // background while the user works in another copy. Put the scheme back once it has.
@@ -97,7 +104,10 @@ private final class Follower {
         Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.stopIfNoInstanceRuns()
         }
-        if let front = workspace.frontmostApplication { follow(front) }
+        if let front = workspace.frontmostApplication {
+            follow(front)
+            suggestRelaunchIfBehind(front)
+        }
     }
 
     private func linkApp(_ url: URL) -> LinkApp? { LinkApp(bundleURL: url) }
@@ -134,6 +144,86 @@ private final class Follower {
         }
     }
 
+    /// An instance only picks up the original's update when it launches. When the user switches
+    /// to one that has fallen behind, offer to relaunch it (at most once a day per instance).
+    private func suggestRelaunchIfBehind(_ running: NSRunningApplication) {
+        guard let bundleURL = running.bundleURL,
+              running.bundleIdentifier?.hasPrefix(DuplexPlistKey.bundleIDPrefix) == true,
+              let data = try? Data(contentsOf: bundleURL.appendingPathComponent("Contents/Info.plist")),
+              let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let config = LauncherLogic.config(from: info), let recorded = config.sourceVersion,
+              !noticeOpen.contains(config.slug),
+              let original = LauncherLogic.resolveTarget(
+                lsResolved: workspace.urlForApplication(withBundleIdentifier: config.targetBundleID),
+                fallbackPath: config.targetPath, fileExists: { FileManager.default.fileExists(atPath: $0) }),
+              let installed = InstancePlist.sourceVersion(ofBundleAt: original),
+              RelaunchNotice.isDue(recorded: recorded, installed: installed,
+                                   lastShown: noticeShown[config.slug], now: Date())
+        else { return }
+
+        noticeShown[config.slug] = Date()
+        noticeOpen.insert(config.slug)
+        let appName = Bundle(url: original).flatMap {
+            ($0.object(forInfoDictionaryKey: "CFBundleDisplayName") ?? $0.object(forInfoDictionaryKey: "CFBundleName")) as? String
+        } ?? original.deletingPathExtension().lastPathComponent
+        let text = RelaunchNotice.text(instanceName: config.name, appName: appName,
+                                       recorded: recorded, installed: installed)
+        var alert: [CFString: Any] = [
+            kCFUserNotificationAlertHeaderKey: text.title,
+            kCFUserNotificationAlertMessageKey: text.message,
+            kCFUserNotificationDefaultButtonTitleKey: "Relaunch Now",
+            kCFUserNotificationAlternateButtonTitleKey: "Later",
+            // Without it the alert drops behind as soon as another app is activated, and the
+            // user never sees it.
+            kCFUserNotificationAlertTopMostKey: true,
+        ]
+        let icon = bundleURL.appendingPathComponent("Contents/Resources").appendingPathComponent(InstancePlist.iconFile)
+        if FileManager.default.fileExists(atPath: icon.path) { alert[kCFUserNotificationIconURLKey] = icon }
+        let slug = config.slug
+        // The alert blocks until answered, so keep it off the main thread. If nobody answers
+        // within two minutes it closes and comes back the next time the user switches to the
+        // instance.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var response: CFOptionFlags = kCFUserNotificationCancelResponse
+            var error: Int32 = 0
+            if let notice = CFUserNotificationCreate(nil, 120, kCFUserNotificationNoteAlertLevel,
+                                                     &error, alert as CFDictionary) {
+                CFUserNotificationReceiveResponse(notice, 0, &response)
+            }
+            DispatchQueue.main.async {
+                self?.noticeOpen.remove(slug)
+                switch response & 0x3 {
+                case kCFUserNotificationDefaultResponse: self?.relaunch(running, at: bundleURL)
+                case kCFUserNotificationCancelResponse: self?.noticeShown[slug] = nil // timed out unanswered
+                default: break // Later
+                }
+            }
+        }
+    }
+
+    /// Quits the instance the way ⌘Q does (it may ask to confirm), then opens it again once it
+    /// has exited; its launcher rebuilds it from the updated original before it starts. Gives up
+    /// quietly if it is still running after two minutes, e.g. the user cancelled the quit.
+    private func relaunch(_ running: NSRunningApplication, at bundleURL: URL) {
+        pendingRelaunches += 1
+        running.terminate()
+        let deadline = Date().addingTimeInterval(120)
+        func check() {
+            if running.isTerminated {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    self.workspace.openApplication(at: bundleURL, configuration: NSWorkspace.OpenConfiguration()) { _, _ in
+                        DispatchQueue.main.async { self.pendingRelaunches -= 1 }
+                    }
+                }
+            } else if Date() < deadline {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: check)
+            } else {
+                pendingRelaunches -= 1
+            }
+        }
+        check()
+    }
+
     private func instanceIsRunning() -> Bool {
         workspace.runningApplications.contains {
             $0.processIdentifier != getpid()
@@ -143,7 +233,7 @@ private final class Follower {
     }
 
     private func stopIfNoInstanceRuns() {
-        guard !instanceIsRunning() else { return }
+        guard pendingRelaunches == 0, !instanceIsRunning() else { return }
         let changes = LinkFollower.handBack(
             schemes: Array(managedSchemes),
             currentDefault: { scheme in URLSchemeRouter.currentHandler(forScheme: scheme).flatMap(self.linkApp) },
