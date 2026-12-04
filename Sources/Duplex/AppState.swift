@@ -55,6 +55,14 @@ final class AppState: ObservableObject {
     private var isMigrating = false
     /// Slugs whose migration already failed this session; not retried on every refresh.
     private var migrationFailed: Set<String> = []
+    private var isUpdatingLaunchers = false
+    /// Slugs whose launcher update failed this session; not retried on every refresh.
+    private var launcherUpdateFailed: Set<String> = []
+    /// Running instances already told to quit for a launcher update this session, so the
+    /// notice is not repeated each time Duplex comes to the foreground.
+    private var launcherQuitRequested: Set<String> = []
+    /// Fingerprint of the launcher this Duplex ships; computed once.
+    private lazy var currentLauncherVersion: String? = Self.launcherURL().flatMap(LauncherVersion.fingerprint(of:))
 
     func refresh() {
         instances = InstanceStore.scan(outputDir: outputDir, homePath: homePath)
@@ -65,7 +73,17 @@ final class AppState: ObservableObject {
         dataSizes = sizes
         if instances.contains(where: { $0.isLegacy && !migrationFailed.contains($0.slug) }) {
             Task { await migrateLegacyInstances() }
+        } else {
+            let plan = launcherUpdatePlan()
+            if !plan.update.isEmpty || plan.waitingToQuit.contains(where: { !launcherQuitRequested.contains($0.slug) }) {
+                Task { await updateLaunchers() }
+            }
         }
+    }
+
+    private func launcherUpdatePlan() -> LauncherUpdatePlan {
+        LauncherUpdatePlan.make(instances: instances, currentLauncher: currentLauncherVersion,
+                                excluding: launcherUpdateFailed, isRunning: InstanceRuntime.isRunning)
     }
 
     /// The launcher binary: inside Duplex.app it's bundled in Resources;
@@ -179,6 +197,53 @@ final class AppState: ObservableObject {
         } else if !failures.isEmpty {
             errorMessage = "Some instances could not be updated:\n" + failures.joined(separator: "\n")
         }
+    }
+
+    /// Rebuilds instances whose launcher predates this Duplex, so launcher fixes reach them
+    /// without the user editing each one. The clone's own launcher is what runs, and its
+    /// in-place resync only ever copies itself, so only Duplex can install a newer one.
+    /// Running instances are skipped (replacing the bundle would pull it out from under the
+    /// live process) and picked up on a later refresh, once the user has quit them.
+    func updateLaunchers() async {
+        guard !isMigrating, !isUpdatingLaunchers, let launcher = Self.launcherURL() else { return }
+        isUpdatingLaunchers = true
+        beginBusy()
+        defer { isUpdatingLaunchers = false; endBusy() }
+
+        let plan = launcherUpdatePlan()
+        var failures: [String] = []
+        for instance in plan.update {
+            do {
+                guard let appURL = targetURL(for: instance) else {
+                    throw NSError(domain: "Duplex", code: 2, userInfo: [
+                        NSLocalizedDescriptionKey: "the original app (\(instance.targetBundleID)) could not be found"])
+                }
+                let target = try AppInspector.inspect(appURL)
+                let spec = InstanceSpec(name: instance.name, slug: instance.slug, target: target)
+                // Checked again right before replacing the bundle: the user may have launched
+                // the instance while earlier ones were being rebuilt.
+                guard !InstanceRuntime.isRunning(instance) else { continue }
+                try await generate(spec: spec, icon: .keepExisting, launcher: launcher)
+                launcherQuitRequested.remove(instance.slug)
+            } catch {
+                launcherUpdateFailed.insert(instance.slug)
+                failures.append("\(instance.name): \(error.localizedDescription)")
+            }
+        }
+
+        let newlyWaiting = plan.waitingToQuit.filter { !launcherQuitRequested.contains($0.slug) }
+        launcherQuitRequested.formUnion(newlyWaiting.map(\.slug))
+        refresh()
+
+        var parts: [String] = []
+        if !newlyWaiting.isEmpty {
+            let names = newlyWaiting.map(\.name).joined(separator: ", ")
+            parts.append("This version of Duplex has fixes for its instances. Quit \(names) so Duplex can update \(newlyWaiting.count == 1 ? "it" : "them"), then come back to Duplex.")
+        }
+        if !failures.isEmpty {
+            parts.append("These instances could not be updated:\n" + failures.joined(separator: "\n"))
+        }
+        if !parts.isEmpty { migrationNotice = parts.joined(separator: "\n\n") }
     }
 
     func launch(_ instance: Instance) {

@@ -70,6 +70,12 @@ of the app binary is missing (for example after an interrupted rebuild). The
 app's own updater inside an instance cannot install anything (it refuses to
 replace an ad-hoc signed bundle), which is what keeps the clone consistent.
 
+Instances also follow Duplex's own updates. Each records which launcher it was
+built with (`DuplexLauncherVersion`, a hash of the launcher Duplex ships). When
+Duplex opens or comes to the front, it rebuilds every instance whose launcher is
+older, keeping its name and icon. A running instance is left alone, and Duplex
+asks you to quit it so the update can happen.
+
 Instances cannot use the original app's keychain entry, because macOS ties it
 to the vendor's signing identity. They therefore run with Chromium's
 `--use-mock-keychain` switch: the saved session is encrypted with a fixed key

@@ -9,15 +9,19 @@ public struct LauncherConfig: Equatable {
     public let name: String
     /// Target version the clone was made from (nil for 1.1 wrappers).
     public let sourceVersion: String?
+    /// Launcher the instance was built with (DuplexPlistKey.launcherVersion).
+    public let launcherVersion: String?
 
     public init(targetBundleID: String, targetPath: String, targetExecutable: String? = nil,
-                slug: String, name: String? = nil, sourceVersion: String? = nil) {
+                slug: String, name: String? = nil, sourceVersion: String? = nil,
+                launcherVersion: String? = nil) {
         self.targetBundleID = targetBundleID
         self.targetPath = targetPath
         self.targetExecutable = targetExecutable
         self.slug = slug
         self.name = name ?? slug
         self.sourceVersion = sourceVersion
+        self.launcherVersion = launcherVersion
     }
 }
 
@@ -32,7 +36,8 @@ public enum LauncherLogic {
             targetExecutable: info[DuplexPlistKey.targetExecutable] as? String,
             slug: slug,
             name: info[DuplexPlistKey.instanceName] as? String,
-            sourceVersion: info[DuplexPlistKey.sourceVersion] as? String)
+            sourceVersion: info[DuplexPlistKey.sourceVersion] as? String,
+            launcherVersion: info[DuplexPlistKey.launcherVersion] as? String)
     }
 
     public static func dataDir(slug: String, homePath: String) -> URL {
@@ -77,5 +82,13 @@ public enum LauncherLogic {
     public static func needsResync(recorded: String?, installed: String?) -> Bool {
         guard let recorded, let installed else { return false }
         return recorded != installed
+    }
+
+    /// True when the instance carries a launcher other than `current` (the one Duplex ships),
+    /// including instances that never recorded one. Without a current launcher to compare
+    /// against, nothing is outdated.
+    public static func needsLauncherUpdate(recorded: String?, current: String?) -> Bool {
+        guard let current else { return false }
+        return recorded != current
     }
 }

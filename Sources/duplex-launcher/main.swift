@@ -88,7 +88,9 @@ if cloneNeedsRebuild(config, bundleURL) {
             guard let launcher = Bundle.main.executableURL else { throw CocoaError(.fileNoSuchFile) }
             // Regenerating from inside the bundle is safe: the running launcher's file stays
             // valid after the old bundle is removed, and the new one lands at the same path.
-            bundleURL = try WrapperGenerator(launcherBinary: launcher)
+            // This copies the clone's own launcher, so the clone keeps the launcher version it
+            // recorded; Duplex replaces an outdated launcher with the one it ships.
+            bundleURL = try WrapperGenerator(launcherBinary: launcher, launcherVersion: fresh.launcherVersion)
                 .generate(spec: spec, icon: .keepExisting, outputDir: bundleURL.deletingLastPathComponent())
         } catch {
             log("could not refresh this instance from \(appURL.path): \(error.localizedDescription). Running the existing copy.")

@@ -22,6 +22,8 @@ public struct Instance: Equatable, Identifiable {
     public let formatVersion: Int
     /// Target version the clone was made from; nil for legacy wrappers.
     public let sourceVersion: String?
+    /// Launcher the instance was built with; nil when it predates the record (an old launcher).
+    public let launcherVersion: String?
 
     /// The identity the instance's process reports to macOS (clones only; a legacy wrapper's
     /// process reports the target app's identity).
@@ -61,7 +63,8 @@ public enum InstanceStore {
                 urlSchemes: URLSchemeRouter.routable(schemes),
                 dataDir: LauncherLogic.dataDir(slug: slug, homePath: homePath),
                 formatVersion: plist[DuplexPlistKey.formatVersion] as? Int ?? 1,
-                sourceVersion: plist[DuplexPlistKey.sourceVersion] as? String))
+                sourceVersion: plist[DuplexPlistKey.sourceVersion] as? String,
+                launcherVersion: plist[DuplexPlistKey.launcherVersion] as? String))
         }
         return instances.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
