@@ -76,6 +76,11 @@ to the vendor's signing identity. They therefore run with Chromium's
 and protected by your macOS user account permissions, the same model Chromium
 uses on Linux without a keyring. The original app is unaffected.
 
+Claude 18 and later remove that switch when they start, so a Claude instance
+uses the original's "Claude Safe Storage" keychain item after all. macOS asks
+for your login password the first time each build of an instance reads it (see
+Known Quirks).
+
 ## Requirements
 
 - macOS 13.0 or later
@@ -128,6 +133,7 @@ Run `open dist/Duplex.app` to launch it.
 | Same instance launched twice | Target's single-instance lock (keyed on data dir) focuses the existing window, which is harmless |
 | Instance size in Finder | Finder and `du` report the app's full size, but the clone is copy-on-write and shares disk blocks with the original. A Claude instance costs about 6 MB of real disk against the 834 MB Finder shows. The sharing resumes after each rebuild |
 | Permissions asked again after the original app updates | Rebuilding a clone re-signs it, and macOS ties permissions such as Desktop or microphone access to the signature, so an instance may ask again |
+| Claude instance asks for your login password for "Claude Safe Storage" | Claude 18 and later drop `--use-mock-keychain`, so an instance reads the original's keychain item, and macOS trusts only the exact build you approved. Enter your password and choose **Always Allow** (Allow covers one launch only). It asks once more after every rebuild, i.e. whenever the original app updates. Until you answer, the instance's window may not appear, so a first launch after a rebuild can look stuck |
 | Editing or deleting a running instance | Duplex asks to quit the instance first, because the change replaces the bundle the app is running from |
 | Upgrading from Duplex 1.1 | Existing instances are rebuilt as clones on first launch (one-time notice). Profiles are kept, but because session storage changed you sign in again once per instance |
 | Update prompts inside an instance | The app's own updater cannot install into a clone. Update the original app; the instance follows on its next launch |
