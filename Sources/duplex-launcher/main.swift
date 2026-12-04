@@ -31,6 +31,10 @@ func resolveTarget(_ config: LauncherConfig) -> URL? {
         fileExists: { FileManager.default.fileExists(atPath: $0) })
 }
 
+if LinkFollower.isFollowerInvocation(CommandLine.arguments) {
+    LinkFollowerAgent.run()
+}
+
 var bundleURL = Bundle.main.bundleURL
 guard var config = readConfig(bundle: bundleURL) else {
     fail("This instance is missing its Duplex configuration. Recreate it in Duplex.")
@@ -116,6 +120,11 @@ for (key, path) in extraEnvironment {
     }
     setenv(key, path, 1)
 }
+
+// The app claims its URL schemes as it starts, so sign-in callbacks would go to whichever copy
+// started last. The follower keeps them with the copy the user is working in.
+LinkFollowerAgent.start(launcherPath: bundleURL.appendingPathComponent("Contents/MacOS")
+    .appendingPathComponent(InstancePlist.launcherExecutable).path)
 
 let args = LauncherLogic.execArguments(targetExecutable: execURL.path, dataDir: dataDir)
 var cargs: [UnsafeMutablePointer<CChar>?] = args.map { strdup($0) }
