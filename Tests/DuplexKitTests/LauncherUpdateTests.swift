@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 @testable import DuplexKit
 
@@ -25,18 +26,56 @@ final class LauncherUpdateTests: XCTestCase {
         return url
     }
 
-    // MARK: - Fingerprint
+    // MARK: - Launcher version
 
-    func testFingerprintIsStableForSameContentAndDiffersForOther() throws {
-        let a = try copyOfLS(named: "a")
-        let b = try copyOfLS(named: "b")
-        let other = tmp.appendingPathComponent("other")
-        try Data("not the launcher".utf8).write(to: other)
+    /// Files of DuplexKit that only the Duplex app uses. Everything else is compiled into the
+    /// launcher, so a change there can change what an instance's launcher does.
+    static let appOnlySources: Set<String> = [
+        "DodoLicenseClient.swift", "LicenseClient.swift", "LicenseGate.swift", "LicenseManager.swift",
+        "UpdateChecker.swift", "UpdateManager.swift", "InstallMethod.swift", "InstanceFilter.swift",
+        "InstanceStore.swift",
+    ]
 
-        let fa = try XCTUnwrap(LauncherVersion.fingerprint(of: a))
-        XCTAssertEqual(LauncherVersion.fingerprint(of: b), fa, "same bytes, different path")
-        XCTAssertNotEqual(LauncherVersion.fingerprint(of: other), fa)
-        XCTAssertNil(LauncherVersion.fingerprint(of: tmp.appendingPathComponent("missing")))
+    /// The launcher's sources as last reviewed for LauncherVersion.current.
+    static let reviewedLauncherSources = "af315be466c8100bc7d067eec579739e371d08b2628130df761cfc11e456936c"
+
+    /// SHA-256 over the launcher's source files (name and contents, in name order).
+    static func launcherSourceDigest() throws -> String {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let fm = FileManager.default
+        var files: [URL] = []
+        for dir in ["Sources/duplex-launcher", "Sources/DuplexKit"] {
+            let url = root.appendingPathComponent(dir)
+            for name in try fm.contentsOfDirectory(atPath: url.path)
+            where name.hasSuffix(".swift") && !appOnlySources.contains(name) {
+                files.append(url.appendingPathComponent(name))
+            }
+        }
+        var hasher = SHA256()
+        for file in files.sorted(by: { $0.path < $1.path }) {
+            hasher.update(data: Data("\(file.deletingLastPathComponent().lastPathComponent)/\(file.lastPathComponent)\n".utf8))
+            hasher.update(data: try Data(contentsOf: file))
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Duplex rebuilds every instance whose recorded launcher differs from LauncherVersion.current,
+    /// and each rebuild costs the user a keychain prompt, so the version is a number raised by
+    /// hand rather than a hash of the signed launcher (which changes on every release build).
+    /// This test makes the hand-raising impossible to forget.
+    func testLauncherVersionWasReviewedForTheCurrentLauncherSources() throws {
+        let digest = try Self.launcherSourceDigest()
+        XCTAssertEqual(digest, Self.reviewedLauncherSources, """
+            The launcher's sources changed (duplex-launcher, or a DuplexKit file it compiles in). \
+            If the change alters what an instance's launcher does, raise LauncherVersion.current \
+            so existing instances get the new launcher. Either way, set reviewedLauncherSources \
+            to \(digest).
+            """)
+    }
+
+    func testLauncherVersionIsSet() {
+        XCTAssertFalse(LauncherVersion.current.isEmpty)
     }
 
     // MARK: - Decision
@@ -52,17 +91,11 @@ final class LauncherUpdateTests: XCTestCase {
 
     // MARK: - Recording
 
-    func testGeneratedInstanceRecordsTheLauncherItWasGivenNotItsSignedCopy() throws {
+    func testGeneratedInstanceRecordsTheCurrentLauncherVersion() throws {
         let launcher = try copyOfLS(named: "duplex-launcher")
         let wrapper = try WrapperGenerator(launcherBinary: launcher)
             .generate(spec: try makeSpec(), icon: .badge(.blue), outputDir: tmp.appendingPathComponent("wrappers"))
-
-        let recorded = try plist(of: wrapper)[DuplexPlistKey.launcherVersion] as? String
-        XCTAssertEqual(recorded, LauncherVersion.fingerprint(of: launcher))
-        // Codesigning the bundle rewrites the copied launcher, so its own bytes differ; the
-        // recorded value must still match the launcher Duplex ships.
-        XCTAssertNotEqual(LauncherVersion.fingerprint(of: wrapper.appendingPathComponent("Contents/MacOS/duplex-launcher")),
-                          recorded)
+        XCTAssertEqual(try plist(of: wrapper)[DuplexPlistKey.launcherVersion] as? String, LauncherVersion.current)
     }
 
     func testResyncFromTheCloneKeepsTheRecordedLauncherVersion() throws {
@@ -96,7 +129,7 @@ final class LauncherUpdateTests: XCTestCase {
         _ = try WrapperGenerator(launcherBinary: launcher)
             .generate(spec: try makeSpec(), icon: .badge(.blue), outputDir: tmp.appendingPathComponent("wrappers"))
         let instances = InstanceStore.scan(outputDir: tmp.appendingPathComponent("wrappers"), homePath: "/tmp/h")
-        XCTAssertEqual(instances.map(\.launcherVersion), [LauncherVersion.fingerprint(of: launcher)])
+        XCTAssertEqual(instances.map(\.launcherVersion), [LauncherVersion.current])
     }
 
     // MARK: - Plan

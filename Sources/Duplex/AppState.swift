@@ -61,8 +61,9 @@ final class AppState: ObservableObject {
     /// Running instances already told to quit for a launcher update this session, so the
     /// notice is not repeated each time Duplex comes to the foreground.
     private var launcherQuitRequested: Set<String> = []
-    /// Fingerprint of the launcher this Duplex ships; computed once.
-    private lazy var currentLauncherVersion: String? = Self.launcherURL().flatMap(LauncherVersion.fingerprint(of:))
+    /// Version of the launcher this Duplex ships; nil when the launcher is missing, so
+    /// instances are not rebuilt without one.
+    private lazy var currentLauncherVersion: String? = Self.launcherURL() == nil ? nil : LauncherVersion.current
 
     func refresh() {
         instances = InstanceStore.scan(outputDir: outputDir, homePath: homePath)

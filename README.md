@@ -79,9 +79,9 @@ left unanswered closes after two minutes and comes back the next time you
 switch to the instance.
 
 Instances also follow Duplex's own updates. Each records which launcher it was
-built with (`DuplexLauncherVersion`, a hash of the launcher Duplex ships). When
-Duplex opens or comes to the front, it rebuilds every instance whose launcher is
-older, keeping its name and icon. A running instance is left alone, and Duplex
+built with (`DuplexLauncherVersion`, a number Duplex raises when its launcher
+changes). When Duplex opens or comes to the front, it rebuilds every instance
+whose launcher is older, keeping its name and icon. A running instance is left alone, and Duplex
 asks you to quit it so the update can happen.
 
 Instances cannot use the original app's keychain entry, because macOS ties it

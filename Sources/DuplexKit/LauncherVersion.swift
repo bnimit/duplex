@@ -1,18 +1,18 @@
-import CryptoKit
 import Foundation
 
-/// Identifies a duplex-launcher build by its content, so no version number has to be bumped
-/// by hand for a launcher fix to reach existing instances.
+/// Which duplex-launcher an instance carries, recorded in its Info.plist
+/// (DuplexPlistKey.launcherVersion) so Duplex can rebuild instances whose launcher is older
+/// than the one it ships.
 ///
-/// Recorded in an instance's Info.plist (DuplexPlistKey.launcherVersion) from the launcher
-/// file Duplex handed to WrapperGenerator. The copy inside the clone cannot be hashed instead:
-/// codesigning the clone rewrites it.
+/// A number raised by hand, not a hash of the launcher file: release builds sign the launcher
+/// with a timestamp, so its bytes change on every build even when its code does not, and every
+/// rebuild costs the user a keychain prompt in each Claude instance.
+/// LauncherUpdateTests.testLauncherVersionWasReviewedForTheCurrentLauncherSources fails when
+/// the launcher's sources change, as the reminder to raise it.
 public enum LauncherVersion {
-    /// SHA-256 of the file, hex-encoded; nil when it cannot be read.
-    public static func fingerprint(of url: URL) -> String? {
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
-        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-    }
+    /// 1: the first launcher Duplex records (sign-in callbacks follow the copy in use,
+    ///    relaunch notice for an instance behind the original).
+    public static let current = "1"
 }
 
 /// Which instances Duplex should regenerate to carry its current launcher.

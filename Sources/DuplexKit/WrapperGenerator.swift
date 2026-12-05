@@ -23,13 +23,13 @@ public struct WrapperGenerator {
     /// Recorded in the instance as DuplexPlistKey.launcherVersion; nil records nothing.
     public let launcherVersion: String?
 
-    /// Records the fingerprint of `launcherBinary`: use for the launcher Duplex ships.
+    /// Records LauncherVersion.current: use for the launcher Duplex ships.
     public init(launcherBinary: URL) {
-        self.init(launcherBinary: launcherBinary, launcherVersion: LauncherVersion.fingerprint(of: launcherBinary))
+        self.init(launcherBinary: launcherBinary, launcherVersion: LauncherVersion.current)
     }
 
-    /// For re-copying a launcher out of an existing clone, whose signed copy no longer hashes
-    /// to the launcher it came from: pass the version that clone recorded.
+    /// For re-copying a launcher out of an existing clone, which may be older than the one
+    /// Duplex ships: pass the version that clone recorded.
     public init(launcherBinary: URL, launcherVersion: String?) {
         self.launcherBinary = launcherBinary
         self.launcherVersion = launcherVersion

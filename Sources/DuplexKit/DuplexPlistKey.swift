@@ -9,7 +9,7 @@ public enum DuplexPlistKey {
     public static let formatVersion = "DuplexFormatVersion"
     /// Version of the target app the clone was made from; see InstancePlist.sourceVersion(of:).
     public static let sourceVersion = "DuplexSourceVersion"
-    /// LauncherVersion.fingerprint of the duplex-launcher the instance was built with. Absent on
+    /// LauncherVersion.current of the duplex-launcher the instance was built with. Absent on
     /// instances made before Duplex recorded it, which carry an older launcher.
     public static let launcherVersion = "DuplexLauncherVersion"
     public static let currentFormatVersion = 2
