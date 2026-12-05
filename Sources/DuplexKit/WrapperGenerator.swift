@@ -20,9 +20,19 @@ public enum WrapperGeneratorError: Error, LocalizedError {
 
 public struct WrapperGenerator {
     public let launcherBinary: URL
+    /// Recorded in the instance as DuplexPlistKey.launcherVersion; nil records nothing.
+    public let launcherVersion: String?
 
+    /// Records the fingerprint of `launcherBinary`: use for the launcher Duplex ships.
     public init(launcherBinary: URL) {
+        self.init(launcherBinary: launcherBinary, launcherVersion: LauncherVersion.fingerprint(of: launcherBinary))
+    }
+
+    /// For re-copying a launcher out of an existing clone, whose signed copy no longer hashes
+    /// to the launcher it came from: pass the version that clone recorded.
+    public init(launcherBinary: URL, launcherVersion: String?) {
         self.launcherBinary = launcherBinary
+        self.launcherVersion = launcherVersion
     }
 
     @discardableResult
@@ -82,7 +92,8 @@ public struct WrapperGenerator {
               let original = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         else { throw WrapperGeneratorError.unreadablePlist(plistURL.path) }
         let patched = InstancePlist.patch(original, spec: spec,
-                                          keepsAssetIcon: keepsAssetIcon(icon, original: original, oldWrapper: oldWrapper))
+                                          keepsAssetIcon: keepsAssetIcon(icon, original: original, oldWrapper: oldWrapper),
+                                          launcherVersion: launcherVersion)
         try PropertyListSerialization.data(fromPropertyList: patched, format: .xml, options: 0).write(to: plistURL)
 
         let pkgInfo = contents.appendingPathComponent("PkgInfo")

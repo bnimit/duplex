@@ -49,9 +49,19 @@ Each instance Duplex creates is a clone of the target app, not a shortcut to it.
    single-instance lock, inside that folder.
 
 Because the running process lives inside the clone, macOS sees a separate
-application: the original launches from the Dock while instances run, and a
-login callback such as `claude://` is delivered to the instance that started
-the sign-in rather than to whichever copy happens to be running.
+application, and the original launches from the Dock while instances run.
+
+Sign-in callbacks need one more piece. macOS delivers a link such as
+`claude://…` to a single default app per scheme, and Claude makes itself that
+default every time it starts, so on its own the callback from a sign-in (a
+connector's OAuth, for example) goes to whichever copy launched last. While any
+instance runs, the launcher keeps a small background helper running (one per
+user, `duplex-launcher --duplex-link-follower`). It hands each shared scheme to
+the copy of the app, original or instance, that you used last, which is the
+one you started the sign-in from. It only touches schemes that the original
+and an instance share (never `http`, `https`, `file` or `mailto`), and when the
+last instance quits it hands any scheme left on an instance back to the
+original app.
 
 Instances follow the original app's updates. On every launch the launcher
 compares the installed app's version with the one the clone was made from and
@@ -59,6 +69,12 @@ rebuilds the clone before starting it when they differ, or when the clone's copy
 of the app binary is missing (for example after an interrupted rebuild). The
 app's own updater inside an instance cannot install anything (it refuses to
 replace an ad-hoc signed bundle), which is what keeps the clone consistent.
+
+Instances also follow Duplex's own updates. Each records which launcher it was
+built with (`DuplexLauncherVersion`, a hash of the launcher Duplex ships). When
+Duplex opens or comes to the front, it rebuilds every instance whose launcher is
+older, keeping its name and icon. A running instance is left alone, and Duplex
+asks you to quit it so the update can happen.
 
 Instances cannot use the original app's keychain entry, because macOS ties it
 to the vendor's signing identity. They therefore run with Chromium's
@@ -100,12 +116,13 @@ Run `open dist/Duplex.app` to launch it.
    `/Applications` like any app. The clone starts with its own private data
    directory, so it opens to a fresh, logged-out state the first time. The
    original app keeps launching normally from the Dock while instances run.
-3. **Log in**: sign in inside the instance's own window. Because each instance
-   is a separate application to macOS, the OAuth callback comes back to the
-   instance that started the sign-in, so no extra step is normally needed. If a
-   callback ever lands in the wrong copy, use that instance's "Route Links
-   Here" action to claim the link scheme, sign in again, and hand routing back
-   afterwards with "Route Links to Original App".
+3. **Log in**: sign in inside the instance's own window, including connector
+   (MCP) sign-ins. The callback comes back to the copy you were last using, so
+   no extra step is needed as long as you don't switch to another copy of the
+   same app before the browser hands back. If a callback still lands in the
+   wrong copy, click into the copy that started the sign-in and try again. As a
+   manual fallback, the instance's "Route Links Here" action claims the link
+   scheme until you next switch copies.
 
 ## Known Quirks
 

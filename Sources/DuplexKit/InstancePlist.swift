@@ -40,7 +40,7 @@ public enum InstancePlist {
     /// instance showing the original icon: macOS then draws the same Assets.car icon as the
     /// original, including layered icons that a flat icon.icns cannot reproduce.
     public static func patch(_ original: [String: Any], spec: InstanceSpec,
-                             keepsAssetIcon: Bool = false) -> [String: Any] {
+                             keepsAssetIcon: Bool = false, launcherVersion: String? = nil) -> [String: Any] {
         var plist = original
         plist["CFBundleIdentifier"] = DuplexPlistKey.bundleIDPrefix + spec.slug
         plist["CFBundleDisplayName"] = spec.name
@@ -67,6 +67,7 @@ public enum InstancePlist {
         plist[DuplexPlistKey.instanceSlug] = spec.slug
         plist[DuplexPlistKey.instanceName] = spec.name
         plist[DuplexPlistKey.formatVersion] = DuplexPlistKey.currentFormatVersion
+        plist[DuplexPlistKey.launcherVersion] = launcherVersion
         if let version = sourceVersion(of: original) {
             plist[DuplexPlistKey.sourceVersion] = version
         }

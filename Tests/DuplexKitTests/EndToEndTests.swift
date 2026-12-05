@@ -7,7 +7,50 @@ import XCTest
 final class EndToEndTests: XCTestCase {
     var tmp: URL!
     override func setUpWithError() throws { tmp = try FixtureFactory.tempDir(name) }
-    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: tmp) }
+    override func tearDownWithError() throws {
+        // Every launch starts a link follower that outlives the launcher (it stays up while
+        // any Duplex instance on this Mac runs), so stop the one this test started.
+        if let pid = followerPID(home: tmp.appendingPathComponent("home"), wait: 2) { kill(pid, SIGTERM) }
+        try? FileManager.default.removeItem(at: tmp)
+    }
+
+    /// The follower writes its pid into its lock file once it holds the lock.
+    private func followerPID(home: URL, wait: TimeInterval) -> pid_t? {
+        let lock = LinkFollower.lockURL(homePath: home.path)
+        let deadline = Date().addingTimeInterval(wait)
+        repeat {
+            if let text = try? String(contentsOf: lock, encoding: .utf8),
+               let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)) { return pid }
+            Thread.sleep(forTimeInterval: 0.05)
+        } while Date() < deadline
+        return nil
+    }
+
+    private func parentPID(of pid: pid_t) -> pid_t? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        return info.kp_eproc.e_ppid
+    }
+
+    /// Claude makes itself the claude:// handler every time it starts, so a sign-in callback
+    /// goes to the copy launched last. The follower that fixes this must be running whenever
+    /// an instance is, detached from the instance's process, and only once per user.
+    func testLauncherStartsOneDetachedLinkFollower() throws {
+        let (_, wrapper) = try makeWrapper()
+        let fakeHome = tmp.appendingPathComponent("home")
+        XCTAssertEqual(try runLauncher(in: wrapper, home: fakeHome), 0)
+
+        let pid = try XCTUnwrap(followerPID(home: fakeHome, wait: 5), "launcher should start the link follower")
+        XCTAssertEqual(kill(pid, 0), 0, "follower should still be running after the launcher is done")
+        XCTAssertEqual(parentPID(of: pid), 1, "follower must be detached from the app's process")
+
+        XCTAssertEqual(try runLauncher(in: wrapper, home: fakeHome), 0)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(followerPID(home: fakeHome, wait: 0), pid, "a second launch must not start another follower")
+        XCTAssertEqual(kill(pid, 0), 0)
+    }
 
     /// The test bundle lives in .build/<config>/; the launcher product sits alongside it.
     private func builtLauncherURL() throws -> URL {

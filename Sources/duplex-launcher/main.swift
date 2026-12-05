@@ -47,6 +47,10 @@ func resolveTarget(_ config: LauncherConfig) -> URL? {
         fileExists: { FileManager.default.fileExists(atPath: $0) })
 }
 
+if LinkFollower.isFollowerInvocation(CommandLine.arguments) {
+    LinkFollowerAgent.run()
+}
+
 var bundleURL = Bundle.main.bundleURL
 guard var config = readConfig(bundle: bundleURL) else {
     fail("This instance is missing its Duplex configuration. Recreate it in Duplex.")
@@ -165,7 +169,9 @@ if cloneNeedsRebuild(config, bundleURL) {
             guard let launcher = Bundle.main.executableURL else { throw CocoaError(.fileNoSuchFile) }
             // Regenerating from inside the bundle is safe: the running launcher's file stays
             // valid after the old bundle is removed, and the new one lands at the same path.
-            bundleURL = try WrapperGenerator(launcherBinary: launcher)
+            // This copies the clone's own launcher, so the clone keeps the launcher version it
+            // recorded; Duplex replaces an outdated launcher with the one it ships.
+            bundleURL = try WrapperGenerator(launcherBinary: launcher, launcherVersion: fresh.launcherVersion)
                 .generate(spec: spec, icon: .keepExisting, outputDir: bundleURL.deletingLastPathComponent())
         } catch {
             log("could not refresh this instance from \(appURL.path): \(error.localizedDescription). Running the existing copy.")
@@ -197,6 +203,11 @@ for (key, path) in extraEnvironment {
     }
     setenv(key, path, 1)
 }
+
+// The app claims its URL schemes as it starts, so sign-in callbacks would go to whichever copy
+// started last. The follower keeps them with the copy the user is working in.
+LinkFollowerAgent.start(launcherPath: bundleURL.appendingPathComponent("Contents/MacOS")
+    .appendingPathComponent(InstancePlist.launcherExecutable).path)
 
 let args = LauncherLogic.execArguments(targetExecutable: execURL.path, dataDir: dataDir)
 var cargs: [UnsafeMutablePointer<CChar>?] = args.map { strdup($0) }
