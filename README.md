@@ -95,17 +95,24 @@ uses the original's "Claude Safe Storage" keychain item after all. macOS asks
 for your login password the first time each build of an instance reads it (see
 Known Quirks).
 
-### Trusted devices: a deliberate trade-off
+### Local devices: a deliberate trade-off
 
-Claude marks a Mac as a trusted device with a key kept in the Mac's secure
-hardware. macOS lets only apps signed by Anthropic, under Anthropic's own app
-identity, use that key, and the key can never be copied out. An instance has
-its own identity, so the key is out of its reach: the trusted or local devices
-list in an instance's Settings > Account stays empty, and features that require
-a trusted device do not work there. Use those in the original app.
+Claude lists a Mac under Settings > Account > Local devices so that tasks
+started on claude.ai or the mobile app can run on it, with access to its files,
+computer use, browser use and local MCP servers. Claude identifies the Mac by a
+key kept in its secure hardware. macOS lets only apps signed by Anthropic,
+under Anthropic's own app identity, use that key, and the key can never be
+copied out. An instance has its own identity, so the key is out of its reach:
+the account signed in to an instance never gets this Mac added to its Local
+devices list, and tasks from claude.ai or the phone cannot run on this Mac for
+that account. Features that require a trusted device do not work in an
+instance either. Everything inside the instance's own window, including local
+MCP servers set up in it, works normally. Use the original app for the account
+that needs Local devices.
 
-No setting or re-signing can change this. Altering Anthropic's signature, or
-giving the instance Anthropic's identity, removes the permission the key needs.
+No setting or re-signing can change this. macOS grants the key only to
+Anthropic's own signature, so any change to the instance's identity, which is
+what makes it a separate app, keeps the key out of reach.
 Patching the running original to relay the key would break the protection the
 key exists for, and Duplex will not do it.
 
@@ -123,7 +130,7 @@ things break:
 
 Duplex gives each instance its own identity so that both copies open
 independently and every sign-in returns to the copy that started it. Losing
-trusted devices in instances is the price of that choice.
+Local devices in instances is the price of that choice.
 
 ## Requirements
 
@@ -182,7 +189,7 @@ Run `open dist/Duplex.app` to launch it.
 | Upgrading from Duplex 1.1 | Existing instances are rebuilt as clones on first launch (one-time notice). Profiles are kept, but because session storage changed you sign in again once per instance |
 | Original app rolled back to an older version | Version numbers are compared numerically, not as text, so Duplex can tell a rollback from an update. It does not resync the instance backwards: the instance keeps the newer app it was cloned from, and the first launch after the rollback asks whether to open it anyway, because an older binary can refuse a profile the newer one has already migrated. Your answer is remembered for that rollback. If the instance has also lost its own copy of the app, the only option is a rebuild from the older version, and Duplex asks before doing it. Versions with text in them (`2.0.0-beta.3`) are ordered by build number when it is numeric; if neither can be ordered the instance is rebuilt as for an update. To avoid the problem, reinstall the newer app; deleting the instance's data also works but loses its local data and sign-in |
 | Update prompts inside an instance | The app's own updater cannot install into a clone. Update the original app; the instance follows on its next launch, and Duplex offers to relaunch an open instance that has fallen behind |
-| Trusted or local devices list empty in a Claude instance | Expected. The device key is available only to Anthropic's signed app, so trusted devices, and features that require one, work only in the original app. See [Trusted devices: a deliberate trade-off](#trusted-devices-a-deliberate-trade-off) |
+| "No computers yet" under Local devices for the account in a Claude instance | Expected. The device key is available only to Anthropic's signed app, so Local devices, and features that require a trusted device, work only in the original app. See [Local devices: a deliberate trade-off](#local-devices-a-deliberate-trade-off) |
 | Mac App Store builds of apps | Not supported: their receipt validation rejects a changed bundle identifier |
 | Delete instance | Confirm dialog; optional deletion of data folder |
 | Per-instance TCC prompts | Expected once per instance (mic/camera/notifications are per-bundle-ID) |
