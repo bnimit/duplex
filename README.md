@@ -95,6 +95,36 @@ uses the original's "Claude Safe Storage" keychain item after all. macOS asks
 for your login password the first time each build of an instance reads it (see
 Known Quirks).
 
+### Trusted devices: a deliberate trade-off
+
+Claude marks a Mac as a trusted device with a key kept in the Mac's secure
+hardware. macOS lets only apps signed by Anthropic, under Anthropic's own app
+identity, use that key, and the key can never be copied out. An instance has
+its own identity, so the key is out of its reach: the trusted or local devices
+list in an instance's Settings > Account stays empty, and features that require
+a trusted device do not work there. Use those in the original app.
+
+No setting or re-signing can change this. Altering Anthropic's signature, or
+giving the instance Anthropic's identity, removes the permission the key needs.
+Patching the running original to relay the key would break the protection the
+key exists for, and Duplex will not do it.
+
+The only way an instance could use the key is by running as the original app
+itself, which is how Duplex 1.1 worked. macOS identifies a running app by its
+identity, so it would then see the instance as the original Claude, and two
+things break:
+
+- Opening the original Claude from the Dock or Finder while the instance runs
+  only brings the instance to the front.
+- Sign-ins that return through a `claude://` link, such as Google or single
+  sign-on (SSO) and connecting an MCP server or connector that signs in with
+  OAuth, can come back to the wrong copy, usually the original, which is
+  already signed in.
+
+Duplex gives each instance its own identity so that both copies open
+independently and every sign-in returns to the copy that started it. Losing
+trusted devices in instances is the price of that choice.
+
 ## Requirements
 
 - macOS 13.0 or later
@@ -152,6 +182,7 @@ Run `open dist/Duplex.app` to launch it.
 | Upgrading from Duplex 1.1 | Existing instances are rebuilt as clones on first launch (one-time notice). Profiles are kept, but because session storage changed you sign in again once per instance |
 | Original app rolled back to an older version | Version numbers are compared numerically, not as text, so Duplex can tell a rollback from an update. It does not resync the instance backwards: the instance keeps the newer app it was cloned from, and the first launch after the rollback asks whether to open it anyway, because an older binary can refuse a profile the newer one has already migrated. Your answer is remembered for that rollback. If the instance has also lost its own copy of the app, the only option is a rebuild from the older version, and Duplex asks before doing it. Versions with text in them (`2.0.0-beta.3`) are ordered by build number when it is numeric; if neither can be ordered the instance is rebuilt as for an update. To avoid the problem, reinstall the newer app; deleting the instance's data also works but loses its local data and sign-in |
 | Update prompts inside an instance | The app's own updater cannot install into a clone. Update the original app; the instance follows on its next launch, and Duplex offers to relaunch an open instance that has fallen behind |
+| Trusted or local devices list empty in a Claude instance | Expected. The device key is available only to Anthropic's signed app, so trusted devices, and features that require one, work only in the original app. See [Trusted devices: a deliberate trade-off](#trusted-devices-a-deliberate-trade-off) |
 | Mac App Store builds of apps | Not supported: their receipt validation rejects a changed bundle identifier |
 | Delete instance | Confirm dialog; optional deletion of data folder |
 | Per-instance TCC prompts | Expected once per instance (mic/camera/notifications are per-bundle-ID) |
