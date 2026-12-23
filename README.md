@@ -84,6 +84,10 @@ changes). When Duplex opens or comes to the front, it rebuilds every instance
 whose launcher is older, keeping its name and icon. A running instance is left alone, and Duplex
 asks you to quit it so the update can happen.
 
+The first time Duplex opens after it was updated, a What's New window says in a few
+lines what changed and whether your instances need anything from you. Reopen it with
+**Duplex > What's New in Duplex**.
+
 Instances cannot use the original app's keychain entry, because macOS ties it
 to the vendor's signing identity. They therefore run with Chromium's
 `--use-mock-keychain` switch: the saved session is encrypted with a fixed key

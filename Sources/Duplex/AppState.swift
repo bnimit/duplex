@@ -39,10 +39,42 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Release notes on screen, or nil. Set at launch when Duplex was just updated.
+    @Published var whatsNew: ReleaseNotes? {
+        didSet { if whatsNew != nil { holdsAlerts = true } }
+    }
+    /// True until the What's New sheet has closed: an alert raised under a sheet is lost, so
+    /// the ones raised meanwhile wait for it.
+    @Published var holdsAlerts = false
+    /// Names of the running instances that must quit before Duplex can update them.
+    @Published private(set) var waitingToQuit: [String] = []
+
     let license: LicenseManager
 
     init(license: LicenseManager? = nil) {
         self.license = license ?? LicenseManager()
+        // Here rather than in refresh(), so that it comes before the first update check.
+        whatsNew = WhatsNew.takeDue(
+            current: DuplexConfig.appVersion,
+            hasInstances: !InstanceStore.scan(outputDir: outputDir, homePath: homePath).isEmpty)
+        holdsAlerts = whatsNew != nil // didSet does not run in init
+    }
+
+    var hasReleaseNotes: Bool { WhatsNew.notes(for: DuplexConfig.appVersion) != nil }
+
+    func showWhatsNew() { whatsNew = WhatsNew.notes(for: DuplexConfig.appVersion) }
+
+    /// What the What's New sheet says about the instances; nil when this version did not
+    /// change them, or there are none.
+    var instanceUpdateStatus: InstanceUpdateStatus? {
+        guard whatsNew?.updatesInstances == true, !instances.isEmpty else { return nil }
+        if isUpdatingLaunchers || isMigrating { return .updating }
+        if !waitingToQuit.isEmpty { return .waitingToQuit(waitingToQuit) }
+        return launcherUpdateFailed.isEmpty && migrationFailed.isEmpty ? .done : .failed
+    }
+
+    var hasClaudeInstance: Bool {
+        instances.contains { RelaunchNotice.mayAskForPassword(targetBundleID: $0.targetBundleID) }
     }
 
     var canCreateNewInstance: Bool {
@@ -76,6 +108,7 @@ final class AppState: ObservableObject {
             Task { await migrateLegacyInstances() }
         } else {
             let plan = launcherUpdatePlan()
+            waitingToQuit = plan.waitingToQuit.map(\.name)
             if !plan.update.isEmpty || plan.waitingToQuit.contains(where: { !launcherQuitRequested.contains($0.slug) }) {
                 Task { await updateLaunchers() }
             }
@@ -244,8 +277,9 @@ final class AppState: ObservableObject {
         refresh()
 
         var parts: [String] = []
-        if !newlyWaiting.isEmpty {
-            let names = newlyWaiting.map(\.name).joined(separator: ", ")
+        // The What's New sheet names the instances to quit; do not ask twice.
+        if !newlyWaiting.isEmpty, whatsNew?.updatesInstances != true {
+            let names = WhatsNew.list(newlyWaiting.map(\.name))
             parts.append("This version of Duplex has fixes for its instances. Quit \(names) so Duplex can update \(newlyWaiting.count == 1 ? "it" : "them"), then come back to Duplex.")
         }
         if !failures.isEmpty {

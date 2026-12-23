@@ -33,7 +33,7 @@ final class LauncherUpdateTests: XCTestCase {
     static let appOnlySources: Set<String> = [
         "DodoLicenseClient.swift", "LicenseClient.swift", "LicenseGate.swift", "LicenseManager.swift",
         "UpdateChecker.swift", "UpdateManager.swift", "InstallMethod.swift", "InstanceFilter.swift",
-        "InstanceStore.swift",
+        "InstanceStore.swift", "WhatsNew.swift",
     ]
 
     /// The launcher's sources as last reviewed for LauncherVersion.current.

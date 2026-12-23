@@ -30,6 +30,8 @@ struct DuplexApp: App {
         .windowResizability(.contentSize)
         .commands {
             CommandGroup(after: .appInfo) {
+                Button("What\u{2019}s New in Duplex") { state.showWhatsNew() }
+                    .disabled(!state.hasReleaseNotes)
                 Button("License\u{2026}") { state.showLicenseSheet = true }
                 Divider()
                 Button("Check for Updates Now") { Task { await updates.checkNow() } }

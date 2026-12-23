@@ -78,6 +78,10 @@ struct InstanceListView: View {
         .sheet(isPresented: $state.showLicenseSheet) {
             LicenseSheet()
         }
+        .sheet(item: $state.whatsNew, onDismiss: { state.holdsAlerts = false }) { notes in
+            WhatsNewSheet(notes: notes, status: state.instanceUpdateStatus,
+                          hasClaudeInstance: state.hasClaudeInstance)
+        }
         .alert("Delete \(deleteCandidate?.name ?? "instance")?",
                isPresented: Binding(get: { deleteCandidate != nil }, set: { if !$0 { deleteCandidate = nil } })) {
             Button("Delete Wrapper Only") {
@@ -91,7 +95,7 @@ struct InstanceListView: View {
             Text("“Delete Wrapper and Data” also removes this instance's profile (its login and settings).")
         }
         .alert("Duplex", isPresented: Binding(
-            get: { state.errorMessage != nil },
+            get: { state.errorMessage != nil && !state.holdsAlerts },
             set: { if !$0 { state.errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -116,7 +120,7 @@ struct InstanceListView: View {
             Text("Changing or deleting an instance while it runs would pull the app out from under it. Duplex can quit it first.")
         }
         .alert("Instances updated", isPresented: Binding(
-            get: { state.migrationNotice != nil },
+            get: { state.migrationNotice != nil && !state.holdsAlerts },
             set: { if !$0 { state.migrationNotice = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {

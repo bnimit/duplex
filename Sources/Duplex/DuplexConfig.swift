@@ -9,6 +9,9 @@ enum DuplexConfig {
     /// an update exists; nothing about them is sent with the request.
     static let releasesFeedURL = URL(string: "https://api.github.com/repos/bnimit/duplex/releases/latest")!
 
+    /// Notes for every release, for readers who skipped a version or want the details.
+    static let releaseNotesURL = URL(string: "https://github.com/bnimit/duplex/releases")!
+
     /// This build's marketing version, shown in the status bar. Falls back to
     /// "dev" when running outside a bundle (swift run).
     static var appVersion: String {
