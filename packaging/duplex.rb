@@ -7,8 +7,8 @@
 #   brew tap bnimit/tap
 #   brew install --cask duplex
 cask "duplex" do
-  version "1.3.0"
-  sha256 "0a95dd0c188bff4ae22ac01af04f55f775401a4e34cc301f4dcf01fb51186771"
+  version "1.3.1"
+  sha256 "986fee3ac1fa3dac82b3d23700012e2d0028714c1f47e152e160fe01537d623e"
 
   url "https://github.com/bnimit/duplex/releases/download/v#{version}/Duplex-#{version}.zip"
   name "Duplex"
