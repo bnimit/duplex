@@ -37,7 +37,7 @@ final class LauncherUpdateTests: XCTestCase {
     ]
 
     /// The launcher's sources as last reviewed for LauncherVersion.current.
-    static let reviewedLauncherSources = "af315be466c8100bc7d067eec579739e371d08b2628130df761cfc11e456936c"
+    static let reviewedLauncherSources = "da5a761e7f43b50dd368137dd3087ed30b37790d95c1b519a5ca05c098ee999f"
 
     /// SHA-256 over the launcher's source files (name and contents, in name order).
     static func launcherSourceDigest() throws -> String {
@@ -61,7 +61,7 @@ final class LauncherUpdateTests: XCTestCase {
     }
 
     /// Duplex rebuilds every instance whose recorded launcher differs from LauncherVersion.current,
-    /// and each rebuild costs the user a keychain prompt, so the version is a number raised by
+    /// and each rebuild makes the user quit the instance first, so the version is a number raised by
     /// hand rather than a hash of the signed launcher (which changes on every release build).
     /// This test makes the hand-raising impossible to forget.
     func testLauncherVersionWasReviewedForTheCurrentLauncherSources() throws {

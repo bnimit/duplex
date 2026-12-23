@@ -5,6 +5,7 @@ import AppKit
 public enum InstanceRuntime {
     public static func runningApplications(for instance: Instance) -> [NSRunningApplication] {
         NSRunningApplication.runningApplications(withBundleIdentifier: instance.bundleID)
+            .filter { !AppExit.hasExited($0) }
     }
 
     public static func isRunning(_ instance: Instance) -> Bool {
@@ -19,9 +20,9 @@ public enum InstanceRuntime {
         for app in apps { app.terminate() }
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
-            if apps.allSatisfy(\.isTerminated) { return true }
+            if apps.allSatisfy(AppExit.hasExited) { return true }
             try? await Task.sleep(nanoseconds: 200_000_000)
         }
-        return apps.allSatisfy(\.isTerminated)
+        return apps.allSatisfy(AppExit.hasExited)
     }
 }

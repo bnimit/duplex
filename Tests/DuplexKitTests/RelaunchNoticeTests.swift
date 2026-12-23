@@ -56,11 +56,29 @@ final class RelaunchNoticeTests: XCTestCase {
     }
 
     func testTextNamesBothCopiesAndVersions() {
-        let text = RelaunchNotice.text(instanceName: "Claude Personal", appName: "Claude",
+        let text = RelaunchNotice.text(instanceName: "Claude Personal", appName: "Claude", targetBundleID: "com.anthropic.claudefordesktop",
                                        recorded: "5.11492.5 (5.11492.5)", installed: "18.19841.1 (18.19841.1)")
         XCTAssertEqual(text.title, "Relaunch Claude Personal to update it")
         XCTAssertTrue(text.message.contains("Claude was updated to 18.19841.1"), text.message)
         XCTAssertTrue(text.message.contains("Claude Personal is still on 5.11492.5"), text.message)
         XCTAssertTrue(text.message.contains("closes everything open in Claude Personal"), text.message)
+    }
+
+    // MARK: - Password prompt
+
+    private func message(target: String) -> String {
+        RelaunchNotice.text(instanceName: "Claude Personal", appName: "Claude", targetBundleID: target,
+                            recorded: "19.1 (19.1)", installed: "19.2 (19.2)").message
+    }
+
+    /// After a Claude update macOS asks before letting an instance read "Claude Safe Storage". Unannounced, that prompt looks like something is wrong.
+    func testClaudeNoticeAnnouncesThePasswordPrompt() {
+        XCTAssertTrue(message(target: "com.anthropic.claudefordesktop")
+            .hasSuffix("If macOS then asks for your Mac password, it is so Claude can read its saved sign-in. Choose Always Allow."))
+    }
+
+    /// Other instances run on the mock keychain and never ask.
+    func testOtherAppsDoNotMentionAPassword() {
+        XCTAssertFalse(message(target: "com.openai.codex").contains("password"))
     }
 }

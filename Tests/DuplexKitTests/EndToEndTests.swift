@@ -20,7 +20,7 @@ final class EndToEndTests: XCTestCase {
         let deadline = Date().addingTimeInterval(wait)
         repeat {
             if let text = try? String(contentsOf: lock, encoding: .utf8),
-               let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)) { return pid }
+               let pid = text.split(whereSeparator: \.isWhitespace).first.flatMap({ pid_t($0) }) { return pid }
             Thread.sleep(forTimeInterval: 0.05)
         } while Date() < deadline
         return nil

@@ -26,12 +26,24 @@ public enum RelaunchNotice {
         return short == build ? short : version
     }
 
-    public static func text(instanceName: String, appName: String,
+    /// True for an app that ignores --use-mock-keychain and reads the original's "Safe Storage"
+    /// keychain item (Claude 18 and later). macOS ties that permission to the app's own
+    /// binary, which is the same in every instance of one Claude version, so it asks for a
+    /// password once after each Claude update, in whichever instance opens first.
+    public static func mayAskForPassword(targetBundleID: String) -> Bool {
+        targetBundleID == "com.anthropic.claudefordesktop"
+    }
+
+    public static func text(instanceName: String, appName: String, targetBundleID: String,
                             recorded: String, installed: String) -> (title: String, message: String) {
         let title = "Relaunch \(instanceName) to update it"
-        let message = "\(appName) was updated to \(displayVersion(installed)), but \(instanceName) "
+        var message = "\(appName) was updated to \(displayVersion(installed)), but \(instanceName) "
             + "is still on \(displayVersion(recorded)). It updates the next time it opens. "
             + "Relaunching now closes everything open in \(instanceName), including running sessions."
+        if mayAskForPassword(targetBundleID: targetBundleID) {
+            message += "\n\nIf macOS then asks for your Mac password, it is so \(appName) can read its saved sign-in. "
+                + "Choose Always Allow."
+        }
         return (title, message)
     }
 }

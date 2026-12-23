@@ -127,4 +127,24 @@ final class LinkFollowerTests: XCTestCase {
         XCTAssertEqual(LinkFollower.lockURL(homePath: "/Users/me").path,
                        "/Users/me/Library/Application Support/Duplex/link-follower.lock")
     }
+
+    // MARK: - Replacing an older follower
+
+    func testNewerFollowerReplacesAnOlderOne() {
+        XCTAssertEqual(LinkFollower.outdatedFollower(lockText: "75546\n", current: "2"), 75546,
+                       "launchers before version 2 wrote only their pid")
+        XCTAssertEqual(LinkFollower.outdatedFollower(lockText: "75546 2\n", current: "3"), 75546)
+    }
+
+    func testSameOrNewerFollowerIsLeftRunning() {
+        let own = LinkFollower.lockText(pid: 75546)
+        XCTAssertNil(LinkFollower.outdatedFollower(lockText: own))
+        XCTAssertNil(LinkFollower.outdatedFollower(lockText: "75546 3\n", current: "2"))
+    }
+
+    func testUnreadableLockStopsNothing() {
+        for text in ["", "\n", "junk", "0\n", "1\n", "-1\n"] {
+            XCTAssertNil(LinkFollower.outdatedFollower(lockText: text, current: "2"), text)
+        }
+    }
 }

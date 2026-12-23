@@ -44,6 +44,19 @@ enum LinkFollowerAgent {
         return pid
     }
 
+    /// Takes the one-follower lock, stopping a follower from an older launcher that holds it.
+    private static func takeLock(_ fd: Int32, at lockURL: URL) -> Bool {
+        if flock(fd, LOCK_EX | LOCK_NB) == 0 { return true }
+        guard let text = try? String(contentsOf: lockURL, encoding: .utf8),
+              let old = LinkFollower.outdatedFollower(lockText: text) else { return false }
+        kill(old, SIGTERM)
+        for _ in 0..<20 {
+            if flock(fd, LOCK_EX | LOCK_NB) == 0 { return true }
+            usleep(100_000)
+        }
+        return false
+    }
+
     static func run() -> Never {
         // Still the launcher's child: hand off to a grandchild and let the launcher go on.
         if getppid() != 1 {
@@ -55,10 +68,10 @@ enum LinkFollowerAgent {
         try? FileManager.default.createDirectory(at: lockURL.deletingLastPathComponent(),
                                                  withIntermediateDirectories: true)
         let fd = open(lockURL.path, O_CREAT | O_RDWR, 0o644)
-        guard fd >= 0, flock(fd, LOCK_EX | LOCK_NB) == 0 else { exit(0) } // one is already running
+        guard fd >= 0, takeLock(fd, at: lockURL) else { exit(0) } // one is already running
         ftruncate(fd, 0)
-        let pidText = "\(getpid())\n"
-        _ = pidText.withCString { write(fd, $0, strlen($0)) }
+        let lockText = LinkFollower.lockText(pid: getpid())
+        _ = lockText.withCString { write(fd, $0, strlen($0)) }
 
         let follower = Follower()
         follower.observe()
@@ -137,7 +150,7 @@ private final class Follower {
 
     private func reassert() {
         for (_, entry) in lastActive {
-            guard let running = NSRunningApplication(processIdentifier: entry.pid), !running.isTerminated else { continue }
+            guard let running = NSRunningApplication(processIdentifier: entry.pid), !AppExit.hasExited(running) else { continue }
             claim(LinkFollower.schemesToClaim(activated: entry.app, handlers: handlers,
                                               currentDefault: URLSchemeRouter.currentHandler(forScheme:)),
                   for: entry.app)
@@ -167,6 +180,7 @@ private final class Follower {
             ($0.object(forInfoDictionaryKey: "CFBundleDisplayName") ?? $0.object(forInfoDictionaryKey: "CFBundleName")) as? String
         } ?? original.deletingPathExtension().lastPathComponent
         let text = RelaunchNotice.text(instanceName: config.name, appName: appName,
+                                       targetBundleID: config.targetBundleID,
                                        recorded: recorded, installed: installed)
         var alert: [CFString: Any] = [
             kCFUserNotificationAlertHeaderKey: text.title,
@@ -201,34 +215,18 @@ private final class Follower {
         }
     }
 
-    /// Quits the instance the way ⌘Q does (it may ask to confirm), then opens it again once it
-    /// has exited; its launcher rebuilds it from the updated original before it starts. Gives up
-    /// quietly if it is still running after two minutes, e.g. the user cancelled the quit.
+    /// Quits the instance and opens it again; its launcher rebuilds it from the updated original
+    /// before it starts.
     private func relaunch(_ running: NSRunningApplication, at bundleURL: URL) {
         pendingRelaunches += 1
-        running.terminate()
-        let deadline = Date().addingTimeInterval(120)
-        func check() {
-            if running.isTerminated {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                    self.workspace.openApplication(at: bundleURL, configuration: NSWorkspace.OpenConfiguration()) { _, _ in
-                        DispatchQueue.main.async { self.pendingRelaunches -= 1 }
-                    }
-                }
-            } else if Date() < deadline {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: check)
-            } else {
-                pendingRelaunches -= 1
-            }
-        }
-        check()
+        AppExit.relaunch(running, at: bundleURL) { [weak self] _ in self?.pendingRelaunches -= 1 }
     }
 
     private func instanceIsRunning() -> Bool {
         workspace.runningApplications.contains {
             $0.processIdentifier != getpid()
                 && ($0.bundleIdentifier?.hasPrefix(DuplexPlistKey.bundleIDPrefix) ?? false)
-                && !$0.isTerminated
+                && !AppExit.hasExited($0)
         }
     }
 
@@ -237,7 +235,7 @@ private final class Follower {
         let changes = LinkFollower.handBack(
             schemes: Array(managedSchemes),
             currentDefault: { scheme in URLSchemeRouter.currentHandler(forScheme: scheme).flatMap(self.linkApp) },
-            isRunning: { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty },
+            isRunning: { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).allSatisfy(AppExit.hasExited) },
             originalURL: { self.workspace.urlForApplication(withBundleIdentifier: $0) })
         guard !changes.isEmpty else { exit(0) }
         let group = DispatchGroup()

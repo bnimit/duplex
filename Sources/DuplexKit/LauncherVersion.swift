@@ -6,13 +6,15 @@ import Foundation
 ///
 /// A number raised by hand, not a hash of the launcher file: release builds sign the launcher
 /// with a timestamp, so its bytes change on every build even when its code does not, and every
-/// rebuild costs the user a keychain prompt in each Claude instance.
+/// rebuild makes the user quit the instance first.
 /// LauncherUpdateTests.testLauncherVersionWasReviewedForTheCurrentLauncherSources fails when
 /// the launcher's sources change, as the reminder to raise it.
 public enum LauncherVersion {
     /// 1: the first launcher Duplex records (sign-in callbacks follow the copy in use,
     ///    relaunch notice for an instance behind the original).
-    public static let current = "1"
+    /// 2: "Relaunch Now" reopens the instance even while processes it started are still running,
+    ///    and a newer follower replaces an older one.
+    public static let current = "2"
 }
 
 /// Which instances Duplex should regenerate to carry its current launcher.

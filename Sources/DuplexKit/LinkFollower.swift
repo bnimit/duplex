@@ -61,6 +61,22 @@ public enum LinkFollower {
             .appendingPathComponent("Library/Application Support/Duplex/link-follower.lock")
     }
 
+    /// What the running follower writes into its lock file: its pid and launcher version.
+    public static func lockText(pid: pid_t, version: String = LauncherVersion.current) -> String {
+        "\(pid) \(version)\n"
+    }
+
+    /// The pid of the follower holding the lock when it comes from an older launcher, and so
+    /// should make way for this one; nil to leave it running. A follower can outlive many
+    /// relaunches of its instances, so without this an updated launcher's fixes to the follower
+    /// would wait until the next login. Launchers before version 2 wrote only their pid.
+    public static func outdatedFollower(lockText: String, current: String = LauncherVersion.current) -> pid_t? {
+        let fields = lockText.split(whereSeparator: \.isWhitespace)
+        guard let first = fields.first, let pid = pid_t(first), pid > 1, let current = Int(current) else { return nil }
+        let recorded = fields.count > 1 ? Int(fields[1]) ?? 0 : 1
+        return recorded < current ? pid : nil
+    }
+
     /// Schemes whose default should move to `activated`. A scheme qualifies when another copy
     /// of the same app (the original, or another Duplex instance of it) also handles it. Since
     /// two copies share a family only through Duplex, apps Duplex never copied are left alone,

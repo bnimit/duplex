@@ -92,8 +92,8 @@ uses on Linux without a keyring. The original app is unaffected.
 
 Claude 18 and later remove that switch when they start, so a Claude instance
 uses the original's "Claude Safe Storage" keychain item after all. macOS asks
-for your login password the first time each build of an instance reads it (see
-Known Quirks).
+for your login password the first time an instance reads it after each Claude
+update (see Known Quirks).
 
 ### Local devices: a deliberate trade-off
 
@@ -184,7 +184,7 @@ Run `open dist/Duplex.app` to launch it.
 | Same instance launched twice | Target's single-instance lock (keyed on data dir) focuses the existing window, which is harmless |
 | Instance size in Finder | Finder and `du` report the app's full size, but the clone is copy-on-write and shares disk blocks with the original. A Claude instance costs about 6 MB of real disk against the 834 MB Finder shows. The sharing resumes after each rebuild |
 | Permissions asked again after the original app updates | Rebuilding a clone re-signs it, and macOS ties permissions such as Desktop or microphone access to the signature, so an instance may ask again |
-| Claude instance asks for your login password for "Claude Safe Storage" | Claude 18 and later drop `--use-mock-keychain`, so an instance reads the original's keychain item, and macOS trusts only the exact build you approved. Enter your password and choose **Always Allow** (Allow covers one launch only). It asks once more after every rebuild, i.e. whenever the original app updates. Until you answer, the instance's window may not appear, so a first launch after a rebuild can look stuck |
+| Claude instance asks for your login password for "Claude Safe Storage" | Claude 18 and later drop `--use-mock-keychain`, so an instance reads the original's keychain item, and macOS trusts only the exact build you approved. Enter your password and choose **Always Allow** (Allow covers one launch only). It asks once more after each update of the original app, and one approval covers every Claude instance on that version. Until you answer, the instance's window may not appear, so a first launch after a rebuild can look stuck |
 | Editing or deleting a running instance | Duplex asks to quit the instance first, because the change replaces the bundle the app is running from |
 | Upgrading from Duplex 1.1 | Existing instances are rebuilt as clones on first launch (one-time notice). Profiles are kept, but because session storage changed you sign in again once per instance |
 | Original app rolled back to an older version | Version numbers are compared numerically, not as text, so Duplex can tell a rollback from an update. It does not resync the instance backwards: the instance keeps the newer app it was cloned from, and the first launch after the rollback asks whether to open it anyway, because an older binary can refuse a profile the newer one has already migrated. Your answer is remembered for that rollback. If the instance has also lost its own copy of the app, the only option is a rebuild from the older version, and Duplex asks before doing it. Versions with text in them (`2.0.0-beta.3`) are ordered by build number when it is numeric; if neither can be ordered the instance is rebuilt as for an update. To avoid the problem, reinstall the newer app; deleting the instance's data also works but loses its local data and sign-in |
