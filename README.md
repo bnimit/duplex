@@ -18,6 +18,9 @@ starts the app with a private data directory. Every instance gets its own
 cookies, local storage, and login session, and the original app is never
 modified.
 
+New to this? [How to use two Claude accounts on one Mac](https://aetrixfoundry.com/duplex/two-claude-accounts-mac/)
+compares Duplex with five other ways to do it and has a 15-second setup video.
+
 ## Install
 
 ```
